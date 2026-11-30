@@ -3,12 +3,12 @@ name: Build MinimalZero OS
 on:
   push:
     branches: [ main, master ]
-  workflow_dispatch:   # позволяет запускать вручную из вкладки Actions
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build on Ubuntu
-    runs-on: ubuntu-latest  # <--- ИСПОЛЬЗУЕМ СТАБИЛЬНУЮ 22.04 ВМЕСТО ubuntu-latest
+    name: Build bootable ISO
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout code
@@ -29,30 +29,32 @@ jobs:
             dosfstools \
             make \
             binutils \
-            python3 python3-pip
-          
-          # Устанавливаем Pillow для работы скрипта картинок
-          pip3 install --quiet --break-system-packages Pillow
+            python3 \
+            python3-pil
 
       - name: Verify toolchain
         run: |
           g++ --version
           nasm -v
           grub-mkrescue --version
+          python3 -c "from PIL import Image; print('Pillow OK')"
 
-      - name: Build
+      - name: Build ISO
         run: |
           make clean
           make
 
-      - name: Check artifacts
+      - name: Verify boot image and ISO
         run: |
-          ls -lh kernel.bin || echo "kernel.bin not found!"
-          ls -lh *.iso || echo "ISO not found!"
+          test -s imimi.bin
+          test -s imimi.iso
+          grub-file --is-x86-multiboot imimi.bin
+          file imimi.bin imimi.iso
+          ls -lh imimi.bin imimi.iso
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
           name: imimi-iso
-          path: "*.iso"
+          path: imimi.iso
           if-no-files-found: error
